@@ -1,0 +1,27 @@
+name: Compilar MelodyPro (Windows)
+on: [push, workflow_dispatch]
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configurar
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+      - name: Compilar
+        run: cmake --build build --config Release --parallel
+      - name: Pruebas
+        run: ctest --test-dir build -C Release --output-on-failure
+      - name: Validar VST3 con pluginval
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip -OutFile pluginval.zip
+          Expand-Archive pluginval.zip -DestinationPath pluginval
+          $p = Start-Process pluginval/pluginval.exe -ArgumentList '--strictness-level 8 --skip-gui-tests --validate-in-process --output-dir logs --validate build/MelodyPro_artefacts/Release/VST3/MelodyPro.vst3' -Wait -PassThru -NoNewWindow
+          exit $p.ExitCode
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MelodyPro-Windows-x64
+          path: |
+            build/MelodyPro_artefacts/Release/VST3/
+            build/MelodyPro_artefacts/Release/Standalone/
